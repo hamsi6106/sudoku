@@ -1,0 +1,715 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>2 Kişilik Çevrimiçi Sudoku Düello</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --p1: #3b82f6;
+      --p1-soft: rgba(59, 130, 246, 0.25);
+      --p2: #ef4444;
+      --p2-soft: rgba(239, 68, 68, 0.25);
+      --given-bg: #162033;
+      --cell-bg: #0b1220;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 16px;
+      gap: 14px;
+    }
+
+    .card, header {
+      width: 100%;
+      max-width: 760px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 20px;
+    }
+
+    .card {
+      margin-top: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    @media (max-width: 680px) {
+      .grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .box {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .box h3 { font-size: 1.05rem; }
+    .box p { font-size: 0.85rem; color: var(--muted); line-height: 1.4; }
+
+    select, input, textarea, button {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      width: 100%;
+    }
+
+    textarea {
+      min-height: 64px;
+      resize: vertical;
+      font-family: monospace;
+      font-size: 0.8rem;
+    }
+
+    button { cursor: pointer; font-weight: 600; transition: 0.15s; }
+    button:hover:not(:disabled) { border-color: #64748b; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .btn-blue { background: var(--p1); border-color: var(--p1); color: #fff; }
+    .btn-red { background: var(--p2); border-color: var(--p2); color: #fff; }
+    .btn-green { background: #10b981; border-color: #10b981; color: #052e16; font-weight: 700; }
+
+    .invite-box {
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+      background: #1e293b;
+      border: 1px dashed #60a5fa;
+      padding: 12px;
+      border-radius: 10px;
+    }
+
+    .status {
+      text-align: center;
+      font-size: 0.9rem;
+      color: #38bdf8;
+      min-height: 22px;
+    }
+
+    #gameScreen {
+      display: none;
+      width: 100%;
+      max-width: 760px;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 14px 18px;
+    }
+
+    .scoreboard {
+      width: 100%;
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .pill {
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .pill.p1 { border-color: rgba(59, 130, 246, 0.65); }
+    .pill.p2 { border-color: rgba(239, 68, 68, 0.65); }
+    .pill .pts { font-size: 1.7rem; font-weight: 800; }
+
+    .timer {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-weight: 700;
+    }
+
+    .board {
+      display: grid;
+      background: #475569;
+      border: 3px solid #94a3b8;
+      border-radius: 10px;
+      overflow: hidden;
+      user-select: none;
+    }
+
+    .cell {
+      width: 48px;
+      height: 48px;
+      background: var(--cell-bg);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      font-weight: 700;
+      cursor: pointer;
+      position: relative;
+      border-right: 1px solid #1e293b;
+      border-bottom: 1px solid #1e293b;
+    }
+
+    @media (max-width: 500px) {
+      .cell { width: 36px; height: 36px; font-size: 1rem; }
+    }
+
+    .cell.given { background: var(--given-bg); color: #cbd5e1; cursor: default; }
+    .cell.solved-p1 { background: var(--p1-soft); color: #93c5fd; }
+    .cell.solved-p2 { background: var(--p2-soft); color: #fca5a5; }
+    .cell.box-p1 { box-shadow: inset 0 0 0 2px rgba(59, 130, 246, 0.55); }
+    .cell.box-p2 { box-shadow: inset 0 0 0 2px rgba(239, 68, 68, 0.55); }
+
+    .cell.selected-me::after {
+      content: "";
+      position: absolute;
+      inset: 2px;
+      border: 2.5px solid #facc15;
+      border-radius: 4px;
+      pointer-events: none;
+    }
+
+    .numpad {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+      max-width: 460px;
+    }
+
+    .num-btn {
+      width: 46px;
+      height: 46px;
+      font-size: 1.2rem;
+      font-weight: 700;
+      border-radius: 10px;
+    }
+
+    .modal-bg {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 24px;
+      max-width: 380px;
+      width: 100%;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+  </style>
+</head>
+<body>
+
+  <section class="card" id="lobbyScreen">
+    <div>
+      <h2>2 Kişilik Çevrimiçi Sudoku Düello</h2>
+      <p style="color: var(--muted); font-size: 0.88rem; margin-top: 4px;">
+        Kısa rakam kodlu davet linki ile WhatsApp'ta kırılmadan paylaşın. Doğru: <strong>+10</strong> • Yanlış: <strong>-5</strong> • Kutu Bonusu: <strong>+25</strong>
+      </p>
+    </div>
+
+    <div class="grid-2">
+      <!-- Oyuncu 1: Davet Linki Oluştur -->
+      <div class="box">
+        <h3>1. Davet Linki Oluştur (Mavi Oyuncu)</h3>
+        <p>Tahta ayarını seçip kısa davet linki oluşturun ve WhatsApp'tan gönderin.</p>
+        <select id="sizeSelect">
+          <option value="9" selected>9×9 Klasik</option>
+          <option value="6">6×6 Hızlı Maç</option>
+        </select>
+        <select id="diffSelect">
+          <option value="easy">Kolay</option>
+          <option value="medium" selected>Orta</option>
+          <option value="hard">Zor</option>
+        </select>
+        <button class="btn-blue" id="createInviteBtn">Kısa Davet Linki Oluştur</button>
+
+        <div class="invite-box" id="inviteBox">
+          <span style="font-size: 0.82rem; color: #93c5fd;">WhatsApp uyumlu kısa davet linki:</span>
+          <textarea id="inviteLinkArea" readonly></textarea>
+          <button class="btn-green" id="copyInviteBtn">Davet Linkini Kopyala</button>
+          <button class="btn-blue" id="startMyGameBtn">Kendi Ekranımda Oyunu Aç</button>
+        </div>
+      </div>
+
+      <!-- Oyuncu 2: Davet Linki ile Katıl -->
+      <div class="box">
+        <h3>2. Davet Linki ile Katıl (Kırmızı Oyuncu)</h3>
+        <p>Davet linkine tıkladığınızda bulmaca otomatik açılır; veya linki/kodu aşağıya yapıştırıp girebilirsiniz.</p>
+        <textarea id="pasteInviteArea" placeholder="Davet linkini veya rakam kodunu yapıştırın..."></textarea>
+        <button class="btn-red" id="joinFromLinkBtn">Oyuna Gir</button>
+      </div>
+    </div>
+
+    <div class="status" id="statusText">Hazır. Kısa davet linki oluşturun.</div>
+  </section>
+
+  <main id="gameScreen">
+    <header>
+      <div>
+        <strong id="roleLabel">Mavi Oyuncu</strong>
+        <div style="font-size: 0.8rem; color: var(--muted);" id="infoLabel">9×9 • Orta</div>
+      </div>
+      <div style="display: flex; gap: 8px; align-items: center;">
+        <button class="btn-green" id="rematchBtn" style="padding: 6px 12px; width: auto;">Yeni Bulmaca</button>
+        <button id="backLobbyBtn" style="padding: 6px 12px; width: auto;">Lobi</button>
+      </div>
+    </header>
+
+    <div class="scoreboard">
+      <div class="pill p1">
+        <div>
+          <div style="font-weight: 700; color: #93c5fd; font-size: 0.85rem;">MAVİ</div>
+          <div style="font-size: 0.75rem; color: var(--muted);" id="p1Stat">0 doğru • 0 kutu</div>
+        </div>
+        <div class="pts" id="p1Pts">0</div>
+      </div>
+
+      <div class="timer" id="timerBox">00:00</div>
+
+      <div class="pill p2">
+        <div>
+          <div style="font-weight: 700; color: #fca5a5; font-size: 0.85rem;">KIRMIZI</div>
+          <div style="font-size: 0.75rem; color: var(--muted);" id="p2Stat">0 doğru • 0 kutu</div>
+        </div>
+        <div class="pts" id="p2Pts">0</div>
+      </div>
+    </div>
+
+    <div class="board" id="board"></div>
+    <div class="status" id="gameToast" style="color: #e2e8f0;">Hücre seçip sayıya basın.</div>
+    <div class="numpad" id="numpad"></div>
+  </main>
+
+  <div class="modal-bg" id="endModal">
+    <div class="modal">
+      <h2 id="endTitle">Oyun Bitti!</h2>
+      <p id="endDesc" style="color: var(--muted);"></p>
+      <button class="btn-green" id="closeEndBtn">Tamam</button>
+    </div>
+  </div>
+
+  <script>
+    let myRole = 1;
+    let currentMatchPayload = null;
+
+    const state = {
+      size: 9,
+      boxRows: 3,
+      boxCols: 3,
+      diff: 'medium',
+      solution: [],
+      puzzle: [],
+      owners: [],
+      boxOwners: [],
+      myCursor: { r: 0, c: 0 },
+      players: {
+        1: { score: 0, correct: 0, boxes: 0 },
+        2: { score: 0, correct: 0, boxes: 0 }
+      },
+      seconds: 0,
+      timerId: null,
+      gameOver: false
+    };
+
+    const statusText = document.getElementById('statusText');
+    const boardEl = document.getElementById('board');
+    const gameToast = document.getElementById('gameToast');
+
+    function shuffle(arr) {
+      const a = [...arr];
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function solveSudokuGrid(grid, size, boxRows, boxCols, randomize = false) {
+      const baseNums = Array.from({ length: size }, (_, i) => i + 1);
+
+      function valid(r, c, n) {
+        for (let i = 0; i < size; i++) {
+          if (grid[r][i] === n || grid[i][c] === n) return false;
+        }
+        const br = Math.floor(r / boxRows) * boxRows;
+        const bc = Math.floor(c / boxCols) * boxCols;
+        for (let i = 0; i < boxRows; i++) {
+          for (let j = 0; j < boxCols; j++) {
+            if (grid[br + i][bc + j] === n) return false;
+          }
+        }
+        return true;
+      }
+
+      function backtrack(idx = 0) {
+        if (idx === size * size) return true;
+        const r = Math.floor(idx / size);
+        const c = idx % size;
+        if (grid[r][c] !== 0) return backtrack(idx + 1);
+
+        const candidates = randomize ? shuffle(baseNums) : baseNums;
+        for (const n of candidates) {
+          if (valid(r, c, n)) {
+            grid[r][c] = n;
+            if (backtrack(idx + 1)) return true;
+            grid[r][c] = 0;
+          }
+        }
+        return false;
+      }
+
+      return backtrack(0);
+    }
+
+    function generateBoard(size, boxRows, boxCols) {
+      const grid = Array.from({ length: size }, () => Array(size).fill(0));
+      solveSudokuGrid(grid, size, boxRows, boxCols, true);
+      return grid;
+    }
+
+    function makePuzzle(sol, size, diff) {
+      const puz = sol.map(r => [...r]);
+      const total = size * size;
+      const ratios = { easy: 0.40, medium: 0.52, hard: 0.62 };
+      let rem = Math.floor(total * ratios[diff]);
+      for (const idx of shuffle(Array.from({ length: total }, (_, i) => i))) {
+        if (rem-- <= 0) break;
+        puz[Math.floor(idx / size)][idx % size] = 0;
+      }
+      return puz;
+    }
+
+    // Sadece rakamlardan ve tirelerden oluşan ultra-kısa kodlama:
+    // Format: 9-1-530070000... (boyut - zorlukKodu - 81 rakam)
+    const diffToNum = { easy: '1', medium: '2', hard: '3' };
+    const numToDiff = { '1': 'easy', '2': 'medium', '3': 'hard' };
+
+    function encodeCompactCode(payload) {
+      const flatDigits = payload.puzzle.flat().join('');
+      const dCode = diffToNum[payload.diff] || '2';
+      return `${payload.size}-${dCode}-${flatDigits}`;
+    }
+
+    function decodeCompactCode(rawInput) {
+      const text = (rawInput || '').trim();
+      const match = text.match(/(6|9)-(1|2|3)-([0-9]{36}|[0-9]{81})/);
+      if (!match) {
+        throw new Error('Geçersiz davet kodu formatı');
+      }
+
+      const size = Number(match[1]);
+      const diff = numToDiff[match[2]] || 'medium';
+      const digits = match[3];
+      if (digits.length !== size * size) {
+        throw new Error('Bulmaca uzunluğu uyuşmuyor');
+      }
+
+      const boxRows = size === 9 ? 3 : 2;
+      const boxCols = 3;
+      const puzzle = [];
+      for (let r = 0; r < size; r++) {
+        const row = [];
+        for (let c = 0; c < size; c++) {
+          row.push(Number(digits[r * size + c]));
+        }
+        puzzle.push(row);
+      }
+
+      const solution = puzzle.map(r => [...r]);
+      const ok = solveSudokuGrid(solution, size, boxRows, boxCols, false);
+      if (!ok) {
+        throw new Error('Bulmaca çözülemedi');
+      }
+
+      const owners = puzzle.map(r => r.map(v => (v !== 0 ? -1 : 0)));
+      const boxOwners = Array((size / boxRows) * (size / boxCols)).fill(0);
+
+      return {
+        size, boxRows, boxCols, diff, solution, puzzle, owners, boxOwners,
+        players: { 1: { score: 0, correct: 0, boxes: 0 }, 2: { score: 0, correct: 0, boxes: 0 } }
+      };
+    }
+
+    function buildMatchPayload() {
+      const size = Number(document.getElementById('sizeSelect').value);
+      const diff = document.getElementById('diffSelect').value;
+      const boxRows = size === 9 ? 3 : 2;
+      const boxCols = 3;
+      const solution = generateBoard(size, boxRows, boxCols);
+      const puzzle = makePuzzle(solution, size, diff);
+      const owners = puzzle.map(r => r.map(v => (v !== 0 ? -1 : 0)));
+      const boxOwners = Array((size / boxRows) * (size / boxCols)).fill(0);
+
+      return {
+        size, boxRows, boxCols, diff, solution, puzzle, owners, boxOwners,
+        players: { 1: { score: 0, correct: 0, boxes: 0 }, 2: { score: 0, correct: 0, boxes: 0 } }
+      };
+    }
+
+    function createInviteLink() {
+      myRole = 1;
+      currentMatchPayload = buildMatchPayload();
+      const shortCode = encodeCompactCode(currentMatchPayload);
+      const base = window.location.href.split('#')[0].split('?')[0];
+      const inviteUrl = `${base}#${shortCode}`;
+
+      const area = document.getElementById('inviteLinkArea');
+      area.value = inviteUrl;
+      document.getElementById('inviteBox').style.display = 'flex';
+      statusText.textContent = 'Kısa davet linki hazır! WhatsApp\'tan tek parça halinde gönderebilirsin.';
+    }
+
+    function openFromInviteString(rawStr) {
+      try {
+        const parsed = decodeCompactCode(rawStr);
+        myRole = 2;
+        currentMatchPayload = parsed;
+        loadMatch(parsed);
+      } catch (err) {
+        statusText.textContent = 'Link/kod okunamadı: ' + err.message;
+      }
+    }
+
+    function loadMatch(payload) {
+      Object.assign(state, JSON.parse(JSON.stringify(payload)));
+      state.myCursor = myRole === 1 ? { r: 0, c: 0 } : { r: state.size - 1, c: state.size - 1 };
+      state.seconds = 0;
+      state.gameOver = false;
+
+      document.getElementById('lobbyScreen').style.display = 'none';
+      document.getElementById('gameScreen').style.display = 'flex';
+      document.getElementById('endModal').style.display = 'none';
+
+      document.getElementById('roleLabel').textContent =
+        myRole === 1 ? 'Sen: Mavi Oyuncu (Davet Eden)' : 'Sen: Kırmızı Oyuncu (Davetli)';
+      document.getElementById('roleLabel').style.color = myRole === 1 ? '#60a5fa' : '#f87171';
+
+      const diffNames = { easy: 'Kolay', medium: 'Orta', hard: 'Zor' };
+      document.getElementById('infoLabel').textContent = `${state.size}×${state.size} • ${diffNames[state.diff] || state.diff}`;
+
+      clearInterval(state.timerId);
+      document.getElementById('timerBox').textContent = '00:00';
+      state.timerId = setInterval(() => {
+        if (!state.gameOver) {
+          state.seconds++;
+          const m = String(Math.floor(state.seconds / 60)).padStart(2, '0');
+          const s = String(state.seconds % 60).padStart(2, '0');
+          document.getElementById('timerBox').textContent = `${m}:${s}`;
+        }
+      }, 1000);
+
+      const pad = document.getElementById('numpad');
+      pad.innerHTML = '';
+      for (let n = 1; n <= state.size; n++) {
+        const b = document.createElement('button');
+        b.className = 'num-btn';
+        b.textContent = n;
+        b.onclick = () => applyMove(myRole, n);
+        pad.appendChild(b);
+      }
+
+      renderBoard();
+      refreshScore();
+      gameToast.textContent = 'Bulmaca açıldı! Hücre seçip sayıya basın.';
+    }
+
+    function boxIdx(r, c) {
+      return Math.floor(r / state.boxRows) * (state.size / state.boxCols) + Math.floor(c / state.boxCols);
+    }
+
+    function renderBoard() {
+      boardEl.innerHTML = '';
+      boardEl.style.gridTemplateColumns = `repeat(${state.size}, 1fr)`;
+      for (let r = 0; r < state.size; r++) {
+        for (let c = 0; c < state.size; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'cell';
+          if ((c + 1) % state.boxCols === 0 && c !== state.size - 1) cell.style.borderRight = '3px solid #94a3b8';
+          if ((r + 1) % state.boxRows === 0 && r !== state.size - 1) cell.style.borderBottom = '3px solid #94a3b8';
+
+          const v = state.puzzle[r][c];
+          const o = state.owners[r][c];
+          const bo = state.boxOwners[boxIdx(r, c)];
+
+          if (v !== 0) cell.textContent = v;
+          if (o === -1) cell.classList.add('given');
+          if (o === 1) cell.classList.add('solved-p1');
+          if (o === 2) cell.classList.add('solved-p2');
+          if (bo === 1) cell.classList.add('box-p1');
+          if (bo === 2) cell.classList.add('box-p2');
+          if (state.myCursor.r === r && state.myCursor.c === c) cell.classList.add('selected-me');
+
+          cell.onclick = () => {
+            state.myCursor = { r, c };
+            renderBoard();
+          };
+          boardEl.appendChild(cell);
+        }
+      }
+    }
+
+    function applyMove(player, num) {
+      if (state.gameOver) return;
+      const { r, c } = state.myCursor;
+      if (state.puzzle[r][c] !== 0) {
+        gameToast.textContent = 'Bu hücre zaten dolu!';
+        return;
+      }
+
+      if (state.solution[r][c] === num) {
+        state.puzzle[r][c] = num;
+        state.owners[r][c] = player;
+        state.players[player].score += 10;
+        state.players[player].correct++;
+
+        let bonusMsg = '';
+        const bi = boxIdx(r, c);
+        if (state.boxOwners[bi] === 0) {
+          const sr = Math.floor(r / state.boxRows) * state.boxRows;
+          const sc = Math.floor(c / state.boxCols) * state.boxCols;
+          let full = true;
+          for (let i = 0; i < state.boxRows; i++) {
+            for (let j = 0; j < state.boxCols; j++) {
+              if (state.puzzle[sr + i][sc + j] === 0) full = false;
+            }
+          }
+          if (full) {
+            state.boxOwners[bi] = player;
+            state.players[player].boxes++;
+            state.players[player].score += 25;
+            bonusMsg = ' + 25 kutu bonusu!';
+          }
+        }
+        gameToast.textContent = `✅ Doğru! (+10 puan${bonusMsg})`;
+      } else {
+        state.players[player].score -= 5;
+        gameToast.textContent = '❌ Yanlış sayı! (-5 puan)';
+      }
+
+      renderBoard();
+      refreshScore();
+
+      if (!state.puzzle.some(r => r.includes(0))) {
+        state.gameOver = true;
+        clearInterval(state.timerId);
+        const s1 = state.players[1].score;
+        const s2 = state.players[2].score;
+        document.getElementById('endTitle').textContent =
+          s1 > s2 ? '🏆 Mavi Kazandı!' : (s2 > s1 ? '🏆 Kırmızı Kazandı!' : '🤝 Berabere!');
+        document.getElementById('endDesc').textContent = `Mavi: ${s1} • Kırmızı: ${s2}`;
+        document.getElementById('endModal').style.display = 'flex';
+      }
+    }
+
+    function refreshScore() {
+      [1, 2].forEach(p => {
+        document.getElementById(`p${p}Pts`).textContent = state.players[p].score;
+        document.getElementById(`p${p}Stat`).textContent = `${state.players[p].correct} doğru • ${state.players[p].boxes} kutu`;
+      });
+    }
+
+    document.getElementById('createInviteBtn').addEventListener('click', createInviteLink);
+    document.getElementById('joinFromLinkBtn').addEventListener('click', () => {
+      openFromInviteString(document.getElementById('pasteInviteArea').value);
+    });
+    document.getElementById('startMyGameBtn').addEventListener('click', () => {
+      if (currentMatchPayload) loadMatch(currentMatchPayload);
+    });
+
+    document.getElementById('copyInviteBtn').addEventListener('click', async () => {
+      const area = document.getElementById('inviteLinkArea');
+      area.focus();
+      area.select();
+      try {
+        await navigator.clipboard.writeText(area.value);
+        statusText.textContent = 'Kısa davet linki panoya kopyalandı!';
+      } catch (_) {
+        document.execCommand('copy');
+        statusText.textContent = 'Davet linki seçildi; kopyalayıp gönderebilirsin.';
+      }
+    });
+
+    document.getElementById('rematchBtn').addEventListener('click', () => {
+      currentMatchPayload = buildMatchPayload();
+      loadMatch(currentMatchPayload);
+    });
+
+    document.getElementById('backLobbyBtn').addEventListener('click', () => {
+      clearInterval(state.timerId);
+      document.getElementById('gameScreen').style.display = 'none';
+      document.getElementById('lobbyScreen').style.display = 'flex';
+    });
+
+    document.getElementById('closeEndBtn').addEventListener('click', () => {
+      document.getElementById('endModal').style.display = 'none';
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (state.gameOver || document.getElementById('gameScreen').style.display === 'none') return;
+      const max = state.size - 1;
+      if (e.key === 'ArrowUp' || e.key === 'w') state.myCursor.r = Math.max(0, state.myCursor.r - 1);
+      else if (e.key === 'ArrowDown' || e.key === 's') state.myCursor.r = Math.min(max, state.myCursor.r + 1);
+      else if (e.key === 'ArrowLeft' || e.key === 'a') state.myCursor.c = Math.max(0, state.myCursor.c - 1);
+      else if (e.key === 'ArrowRight' || e.key === 'd') state.myCursor.c = Math.min(max, state.myCursor.c + 1);
+      else if (e.key >= '1' && e.key <= '9') { applyMove(myRole, Number(e.key)); return; }
+      else return;
+      renderBoard();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      const h = window.location.hash || '';
+      if (h.length > 1) {
+        openFromInviteString(h);
+      }
+    });
+  </script>
+</body>
+</html>
